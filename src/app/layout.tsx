@@ -14,16 +14,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PlayToys — Best Selection of Kids Toys",
-  description: "Find the perfect toys for kids of all ages. Quality, safe, and fun! Shop LEGO, plushies, games, and more on PlayToys marketplace.",
-  keywords: ["toys", "kids", "LEGO", "games", "plushies", "dolls", "educational", "family"],
+  title: "PlayToys — Қазақстандағы балалар ойыншықтары дүкені",
+  description: "Қазақстандағы балаларға арналған ең жақсы ойыншықтар дүкені. LEGO, плюшті ойыншықтар, білімді ожаттар және тағы басқа! PlayToys маркетплейсінде.",
+  keywords: ["ойыншық", "балалар", "LEGO", "қазақстан", "дүкен", "оқу", "жеткізу"],
   authors: [{ name: "PlayToys" }],
   icons: {
     icon: "/favicon.ico",
   },
   openGraph: {
-    title: "PlayToys — Best Selection of Kids Toys",
-    description: "Find the perfect toys for kids. Quality, safe, and fun toys for all ages!",
+    title: "PlayToys — Қазақстандағы балалар ойыншықтары дүкені",
+    description: "Қазақстандағы балаларға арналған ойыншықтар маркетплейісі.",
     type: "website",
   },
 };
@@ -34,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="kz" className="dark" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >

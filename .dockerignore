@@ -1,0 +1,53 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Next.js
+.next/
+out/
+dist/
+
+# Testing
+coverage/
+
+# Misc
+.DS_Store
+*.pem
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.iml
+.eslintignore
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.circleci/
+
+# Project files
+README*
+DEPLOYMENT.md
+HOSTING_CHECKLIST.md
+*.md
+tsconfig.tsbuildinfo
+bun.lock
+.env.example
+
+# Development
+docker-compose.yml
+.claude/

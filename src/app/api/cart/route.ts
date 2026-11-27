@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     productId: body.productId,
     productTitle: body.productTitle ?? "Unknown Product",
     price: Number(body.price),
-    currency: body.currency ?? "ETH",
+    currency: body.currency ?? "₸",
     image: body.image ?? ""
   });
   return NextResponse.json(item, { status: 201 });

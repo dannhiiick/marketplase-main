@@ -3,7 +3,7 @@ import path from "path";
 
 const DB_PATH = path.join(process.cwd(), "data", "db.json");
 
-export type Role = "admin" | "seller" | "buyer";
+export type Role = "admin" | "seller" | "buyer" | "support";
 export type ProductStatus = "active" | "pending" | "rejected";
 export type OrderStatus = "pending" | "completed" | "cancelled";
 
@@ -28,7 +28,15 @@ export interface CartItem {
   id: string; userId: string; productId: string; productTitle: string;
   price: number; currency: string; image: string;
 }
-export interface DB { users: User[]; products: Product[]; orders: Order[]; cart: CartItem[]; }
+export interface SupportMessage {
+  id: string; ticketId: string; userId: string;
+  senderName: string; text: string; isSupport: boolean; createdAt: string;
+}
+export interface SupportTicket {
+  id: string; userId: string; userName: string; subject: string;
+  status: "open" | "closed"; messages: SupportMessage[]; createdAt: string;
+}
+export interface DB { users: User[]; products: Product[]; orders: Order[]; cart: CartItem[]; tickets: SupportTicket[]; }
 
 function readDB(): DB {
   const raw = fs.readFileSync(DB_PATH, "utf-8");
@@ -43,8 +51,8 @@ function genId(prefix: string): string {
   return `${prefix}${Date.now().toString(36)}`;
 }
 
-/* ─── USERS ─── */
 export const db = {
+  /* ─── USERS ─── */
   getUsers: () => readDB().users,
   getUserById: (id: string) => readDB().users.find(u => u.id === id) ?? null,
   getUserByEmail: (email: string) => readDB().users.find(u => u.email === email) ?? null,
@@ -113,7 +121,6 @@ export const db = {
     const store = readDB();
     const order: Order = { ...data, id: genId("o"), createdAt: new Date().toISOString().slice(0, 10) };
     store.orders.push(order);
-    // bump product sales
     const pidx = store.products.findIndex(p => p.id === data.productId);
     if (pidx !== -1) store.products[pidx].sales += 1;
     writeDB(store);
@@ -151,5 +158,53 @@ export const db = {
     if (!store.cart) return;
     store.cart = store.cart.filter(c => c.userId !== userId);
     writeDB(store);
-  }
+  },
+
+  /* ─── SUPPORT TICKETS ─── */
+  getTickets: (opts?: { userId?: string; status?: "open" | "closed" }) => {
+    let list = readDB().tickets || [];
+    if (opts?.userId) list = list.filter(t => t.userId === opts.userId);
+    if (opts?.status) list = list.filter(t => t.status === opts.status);
+    return list;
+  },
+  getTicketById: (id: string) => (readDB().tickets || []).find(t => t.id === id) ?? null,
+  createTicket: (data: { userId: string; userName: string; subject: string; message: string }) => {
+    const store = readDB();
+    if (!store.tickets) store.tickets = [];
+    const ticket: SupportTicket = {
+      id: genId("t"), userId: data.userId, userName: data.userName,
+      subject: data.subject, status: "open",
+      messages: [{
+        id: genId("m"), ticketId: "", userId: data.userId,
+        senderName: data.userName, text: data.message, isSupport: false,
+        createdAt: new Date().toISOString(),
+      }],
+      createdAt: new Date().toISOString(),
+    };
+    ticket.messages[0].ticketId = ticket.id;
+    store.tickets.push(ticket);
+    writeDB(store);
+    return ticket;
+  },
+  addMessage: (ticketId: string, data: { userId: string; senderName: string; text: string; isSupport: boolean }) => {
+    const store = readDB();
+    const ticket = (store.tickets || []).find(t => t.id === ticketId);
+    if (!ticket) return null;
+    const msg: SupportMessage = {
+      id: genId("m"), ticketId, userId: data.userId,
+      senderName: data.senderName, text: data.text, isSupport: data.isSupport,
+      createdAt: new Date().toISOString(),
+    };
+    ticket.messages.push(msg);
+    writeDB(store);
+    return msg;
+  },
+  updateTicketStatus: (id: string, status: "open" | "closed") => {
+    const store = readDB();
+    const ticket = (store.tickets || []).find(t => t.id === id);
+    if (!ticket) return null;
+    ticket.status = status;
+    writeDB(store);
+    return ticket;
+  },
 };

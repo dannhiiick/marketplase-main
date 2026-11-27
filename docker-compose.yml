@@ -1,0 +1,25 @@
+services:
+  playtoys:
+    build: .
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      - PORT=8080
+    volumes:
+      - playtoys-data:/app/data
+      - playtoys-uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  playtoys-data:
+    driver: local
+  playtoys-uploads:
+    driver: local

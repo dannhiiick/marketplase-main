@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   }
   const product = db.createProduct({
     title: body.title, sellerId: body.sellerId, sellerName: body.sellerName ?? "Unknown",
-    price: Number(body.price), currency: body.currency ?? "ETH",
+    price: Number(body.price), currency: body.currency ?? "₸",
     tags: body.tags ?? [], image: body.image ?? "https://picsum.photos/seed/new/600/400",
     color: body.color ?? "#ff8040", desc: body.desc ?? "",
     format: body.format ?? "Various", license: body.license ?? "Standard",

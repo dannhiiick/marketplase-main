@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft, Search, Star, ShoppingCart, SlidersHorizontal,
-  X, ChevronDown, Package, Sparkles, ArrowRight, Heart,
+  X, ChevronDown, Package, Sparkles, ArrowRight, Heart, Eye, Share2,
 } from "lucide-react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { Product } from "@/lib/db";
@@ -14,27 +14,200 @@ import { NexusLogo } from "@/components/NexusLogo";
 
 /* ─── Constants ─── */
 const PRICE_RANGES = [
-  { labelEn: "Any price",    labelRu: "Любая цена",  min: 0, max: Infinity },
-  { labelEn: "< 0.2 ETH",   labelRu: "< 0.2 ETH",  min: 0, max: 0.2 },
-  { labelEn: "0.2 – 0.5",   labelRu: "0.2 – 0.5",  min: 0.2, max: 0.5 },
-  { labelEn: "0.5 – 1 ETH", labelRu: "0.5 – 1 ETH", min: 0.5, max: 1 },
-  { labelEn: "> 1 ETH",     labelRu: "> 1 ETH",     min: 1, max: Infinity },
+  { labelKz: "Кез келген баға", labelRu: "Любая цена", min: 0, max: Infinity },
+  { labelKz: "5 000₸ дейін", labelRu: "До 5 000₸", min: 0, max: 5000 },
+  { labelKz: "5 000 – 15 000₸", labelRu: "5 000 – 15 000₸", min: 5000, max: 15000 },
+  { labelKz: "15 000 – 30 000₸", labelRu: "15 000 – 30 000₸", min: 15000, max: 30000 },
+  { labelKz: "30 000₸ жоғары", labelRu: "Более 30 000₸", min: 30000, max: Infinity },
 ];
 
 const SORT_OPTIONS = [
-  { labelEn: "Newest",    labelRu: "Новые",        value: "newest" },
-  { labelEn: "Top Rated", labelRu: "Рейтинг",     value: "rating" },
-  { labelEn: "Most Sold", labelRu: "Продажи",     value: "sales" },
-  { labelEn: "Price ↑",   labelRu: "Цена ↑",      value: "price_asc" },
-  { labelEn: "Price ↓",   labelRu: "Цена ↓",      value: "price_desc" },
+  { labelKz: "Жаңалар", labelRu: "Новые", value: "newest" },
+  { labelKz: "Рейтинг", labelRu: "Рейтинг", value: "rating" },
+  { labelKz: "Продаж", labelRu: "Продажи", value: "sales" },
+  { labelKz: "Баға ↑", labelRu: "Цена ↑", value: "price_asc" },
+  { labelKz: "Баға ↓", labelRu: "Цена ↓", value: "price_desc" },
 ];
+
+/* ─── Product Detail Modal ─── */
+function ProductModal({
+  product, onClose, lang, onCart, addedId,
+}: {
+  product: Product; onClose: () => void; lang: Lang;
+  onCart: (p: Product) => void; addedId: string | null;
+}) {
+  const t = T[lang];
+  const [activeTab, setActiveTab] = useState<"description" | "details" | "reviews">("description");
+
+  useEffect(() => {
+    if (product) document.body.style.overflow = "hidden";
+    else document.body.style.overflow = "";
+    return () => { document.body.style.overflow = ""; };
+  }, [product]);
+
+  if (!product) return null;
+
+  const tabs = [
+    { key: "description" as const, label: t.description },
+    { key: "details" as const, label: t.details },
+    { key: "reviews" as const, label: t.reviews },
+  ];
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+        onClick={onClose}
+      >
+        <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.92, y: 20 }}
+          transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
+          className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/[0.08] bg-[#080808] backdrop-blur-2xl shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Glow accent */}
+          <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl" style={{ background: `linear-gradient(90deg, transparent, ${product.color}, transparent)` }} />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
+            {/* Left — image */}
+            <div className="relative h-64 md:h-full min-h-[300px] overflow-hidden rounded-tl-3xl rounded-bl-none rounded-tr-3xl md:rounded-tr-none md:rounded-bl-3xl">
+              <img src={product.image} alt={product.title} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-transparent to-transparent" />
+              <div className="absolute top-4 left-4 flex gap-2">
+                {product.tags.slice(0, 3).map(tag => (
+                  <span key={tag} className="px-2.5 py-1 text-[10px] font-bold uppercase rounded-full"
+                    style={{ background: `${product.color}20`, color: product.color, border: `1px solid ${product.color}40` }}>{tag}</span>
+                ))}
+              </div>
+              <div className="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
+                <span className="text-sm font-black" style={{ color: product.color }}>{Number(product.price).toLocaleString('ru-RU')} {product.currency}</span>
+              </div>
+            </div>
+
+            {/* Right — info */}
+            <div className="p-6 md:p-8 flex flex-col">
+              <button onClick={onClose} className="absolute top-4 right-4 md:top-6 md:right-6 p-2 rounded-xl hover:bg-white/5 text-white/40 hover:text-white transition-all">
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center text-sm font-bold">{product.sellerName[0]}</div>
+                <span className="text-sm text-white/50">{t.by2} <span className="text-white/80 font-semibold">{product.sellerName}</span></span>
+              </div>
+
+              <h2 className="text-2xl md:text-3xl font-black mb-3 leading-tight">{product.title}</h2>
+
+              <div className="flex items-center gap-4 mb-6">
+                <span className="text-2xl font-black" style={{ color: product.color }}>{Number(product.price).toLocaleString('ru-RU')} {product.currency}</span>
+                <div className="flex items-center gap-1.5">
+                  <Star className="w-4 h-4 fill-[#FF1493] text-[#FF1493]" />
+                  <span className="text-sm font-bold">{Number(product.rating).toFixed(1)}</span>
+                  <span className="text-xs text-white/25">({product.sales} {t.salesCount})</span>
+                </div>
+              </div>
+
+              {/* Tabs */}
+              <div className="flex gap-1 mb-5 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                {tabs.map(tab => (
+                  <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${activeTab === tab.key ? "bg-[#FF1493] text-black shadow-[0_0_15px_rgba(255,128,64,0.3)]" : "text-white/40 hover:text-white"}`}>
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Tab content */}
+              <div className="flex-1 min-h-[120px]">
+                <AnimatePresence mode="wait">
+                  {activeTab === "description" && (
+                    <motion.div key="desc" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
+                      <p className="text-white/55 text-sm leading-relaxed">{product.desc}</p>
+                    </motion.div>
+                  )}
+                  {activeTab === "details" && (
+                    <motion.div key="det" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
+                      <div className="space-y-3">
+                        {[
+                          { label: t.fileFormat, value: product.format || "—" },
+                          { label: t.license, value: product.license || "—" },
+                          { label: t.lastUpdated, value: product.updated || "—" },
+                          { label: t.downloads, value: (product.downloads || 0).toLocaleString() },
+                          { label: t.digitalAsset, value: t.digitalAsset },
+                        ].map(({ label, value }) => (
+                          <div key={label} className="flex items-center justify-between py-2 border-b border-white/[0.04]">
+                            <span className="text-xs text-white/35">{label}</span>
+                            <span className="text-xs font-semibold text-white/70">{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                  {activeTab === "reviews" && (
+                    <motion.div key="rev" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
+                      <div className="space-y-3">
+                        {[
+                          { name: "Айдана Б.", stars: 5, text: "Сапасы тамаша, әр теңгеге тұрған!", date: "Апр 2026" },
+                          { name: "Мария С.", stars: 5, text: "Талапқа сай, ұсынамын!", date: "Мар 2026" },
+                          { name: "Данияр К.", stars: 4, text: "Жақсы ойыншық, жеткізу жылдам болды.", date: "Фев 2026" },
+                        ].map((r, i) => (
+                          <div key={i} className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-xs font-bold">{r.name}</span>
+                              <span className="text-[10px] text-white/25">{r.date}</span>
+                            </div>
+                            <div className="flex gap-0.5 mb-1.5">
+                              {Array.from({ length: r.stars }).map((_, si) => (
+                                <Star key={si} className="w-3 h-3 fill-[#FF1493] text-[#FF1493]" />
+                              ))}
+                            </div>
+                            <p className="text-xs text-white/45">{r.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-2 mt-6">
+                <button
+                  onClick={() => { window.location.href = `/checkout/${product.id}`; }}
+                  className="flex-1 py-3 rounded-xl font-bold text-sm text-black transition-all hover:shadow-[0_0_25px_rgba(255,128,64,0.4)] hover:scale-[1.01]"
+                  style={{ background: product.color }}>
+                  {t.buyNow}
+                </button>
+                <button onClick={() => onCart(product)} className={`flex-1 py-3 rounded-xl font-bold text-sm border transition-all flex items-center justify-center gap-2 ${
+                  addedId === product.id ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : "text-white border-white/10 hover:bg-white/5"
+                }`}>
+                  <ShoppingCart className="w-4 h-4" /> {addedId === product.id ? "✓" : t.addToCart}
+                </button>
+                <button className="p-3 rounded-xl border border-white/10 hover:border-[#FF1493]/30 hover:bg-white/5 transition-all">
+                  <Heart className="w-4 h-4 text-white/40" />
+                </button>
+                <button className="p-3 rounded-xl border border-white/10 hover:border-[#FF1493]/30 hover:bg-white/5 transition-all">
+                  <Share2 className="w-4 h-4 text-white/40" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
 
 /* ─── Card ─── */
 function ProductCard({
-  p, index, onCart, addedId, toggleTag, lang,
+  p, index, onCart, addedId, toggleTag, lang, onOpen,
 }: {
   p: Product; index: number; onCart: (p: Product) => void;
   addedId: string | null; toggleTag: (t: string) => void; lang: Lang;
+  onOpen: (p: Product) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
@@ -45,9 +218,10 @@ function ProductCard({
       initial={{ opacity: 0, y: 32 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.5, delay: (index % 8) * 0.06, ease: [0.25, 0.46, 0.45, 0.94] }}
+      onClick={() => onOpen(p)}
       className="group rounded-3xl bg-white/[0.02] border border-white/[0.06] overflow-hidden
                  hover:border-[#FF1493]/25 hover:shadow-[0_0_40px_rgba(255,20,147,0.06)]
-                 transition-all duration-500 flex flex-col"
+                 transition-all duration-500 flex flex-col cursor-pointer"
     >
       {/* Image */}
       <div className="relative aspect-[4/3] overflow-hidden">
@@ -63,14 +237,14 @@ function ProductCard({
                      border border-white/10 text-xs font-black"
           style={{ color: p.color }}
         >
-          {p.price} {p.currency}
+          {Number(p.price).toLocaleString('ru-RU')} {p.currency}
         </div>
 
         {/* Tags */}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1">
           {p.tags.slice(0, 2).map(tag => (
             <button
-              key={tag} onClick={() => toggleTag(tag)}
+              key={tag} onClick={(e) => { e.stopPropagation(); toggleTag(tag); }}
               className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase hover:opacity-80 transition-opacity"
               style={{ background: `${p.color}22`, color: p.color, border: `1px solid ${p.color}35` }}
             >
@@ -81,13 +255,14 @@ function ProductCard({
 
         {/* Hover overlay */}
         <div className="absolute inset-0 bg-white/0 group-hover:bg-white/[0.02] transition-colors flex items-center justify-center">
-          <Link href={`/checkout/${p.id}`}
+          <div
             className="opacity-0 group-hover:opacity-100 transition-all duration-300
                        px-5 py-2.5 rounded-full bg-[#FF1493] text-black text-xs font-bold
                        flex items-center gap-2 shadow-[0_0_20px_rgba(255,20,147,0.4)]
-                       translate-y-2 group-hover:translate-y-0">
-            {lang === "ru" ? "Купить" : "Buy Now"} <ArrowRight className="w-3 h-3" />
-          </Link>
+                       translate-y-2 group-hover:translate-y-0"
+          >
+            {lang === "kz" ? "Толығырақ" : "Подробнее"} <Eye className="w-3 h-3" />
+          </div>
         </div>
       </div>
 
@@ -105,17 +280,20 @@ function ProductCard({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => onCart(p)}
+              onClick={(e) => { e.stopPropagation(); onCart(p); }}
               className={`p-2 rounded-xl transition-all ${
                 addedId === p.id
                   ? "bg-emerald-500/20 text-emerald-400"
                   : "bg-white/[0.04] hover:bg-white/[0.08] text-white/35 hover:text-[#FF1493]"
               }`}
-              title={lang === "ru" ? "В корзину" : "Add to cart"}
+              title={lang === "kz" ? "Себетке" : "В корзину"}
             >
               <ShoppingCart className="w-3.5 h-3.5" />
             </button>
-            <button className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/35 hover:text-[#FF1493] transition-all">
+            <button
+              onClick={(e) => e.stopPropagation()}
+              className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/35 hover:text-[#FF1493] transition-all"
+            >
               <Heart className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -143,30 +321,30 @@ function EmptyState({ lang, onReset }: { lang: Lang; onReset: () => void }) {
                       bg-[#FF1493]/5 border border-[#FF1493]/15 mb-6">
         <Sparkles className="w-3.5 h-3.5 text-[#FF1493]" />
         <span className="text-xs font-bold text-[#FF1493] uppercase tracking-widest">
-          {lang === "ru" ? "Скоро" : "Coming Soon"}
+          {lang === "kz" ? "Жақында" : "Скоро"}
         </span>
       </div>
       <h2 className="text-3xl md:text-4xl font-black mb-3">
-        {lang === "ru" ? "Товары появятся скоро" : "Products coming soon"}
+        {lang === "kz" ? "Тауарлар жақында пайда болады" : "Товары появятся скоро"}
       </h2>
       <p className="text-white/35 text-sm max-w-sm mx-auto mb-8 leading-relaxed">
-        {lang === "ru"
-          ? "Наши продавцы готовят лучшие товары. Возвращайтесь позже!"
-          : "Our sellers are preparing the best products. Check back soon!"}
+        {lang === "kz"
+          ? "Біздің сатушылар ең жақсы тауарларды дайындауда. Кейінірек қайта кіріңіз!"
+          : "Наши продавцы готовят лучшие товары. Возвращайтесь позже!"}
       </p>
       <button
         onClick={onReset}
         className="px-6 py-3 rounded-full border border-white/10 text-sm font-bold
                    hover:border-[#FF1493]/30 hover:bg-[#FF1493]/5 transition-all"
       >
-        {lang === "ru" ? "Сбросить фильтры" : "Reset filters"}
+        {lang === "kz" ? "Фильтрлерді жою" : "Сбросить фильтры"}
       </button>
     </motion.div>
   );
 }
 
 /* ─── Main ─── */
-export default function CatalogPage() {
+function CatalogContent() {
   const searchParams = useSearchParams();
   const [lang, setLang] = useState<Lang>("ru");
 
@@ -179,6 +357,7 @@ export default function CatalogPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -261,7 +440,7 @@ export default function CatalogPage() {
             <div className="flex items-center gap-3">
               {/* Lang */}
               <div className="flex items-center gap-1 p-1 rounded-full border border-white/10 bg-white/[0.03]">
-                {(["en", "ru"] as Lang[]).map(l => (
+                {(["kz", "ru"] as Lang[]).map(l => (
                   <button key={l} onClick={() => setLang(l)}
                     className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all ${
                       lang === l ? "bg-[#FF1493] text-black" : "text-white/40 hover:text-white"
@@ -271,7 +450,7 @@ export default function CatalogPage() {
               <Link href="/"
                 className="flex items-center gap-2 text-white/45 hover:text-white transition-colors text-sm font-semibold">
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:block">{lang === "ru" ? "На главную" : "Home"}</span>
+                <span className="hidden sm:block">{lang === "kz" ? "Басты бетке" : "На главную"}</span>
               </Link>
             </div>
           </div>
@@ -284,15 +463,15 @@ export default function CatalogPage() {
           >
             <p className="text-[#FF1493] text-sm font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
               <Sparkles className="w-4 h-4" />
-              {lang === "ru" ? "Каталог товаров" : "Product Catalog"}
+              {lang === "kz" ? "Тауарлар каталогы" : "Каталог товаров"}
             </p>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.9]">
-                {lang === "ru" ? "Исследуй" : "Explore"}
+                {lang === "kz" ? "Зерттеу" : "Исследуй"}
               </h1>
               {filtered.length > 0 && (
                 <p className="text-white/25 text-sm font-semibold tabular-nums">
-                  {filtered.length} {lang === "ru" ? "товаров" : "products"}
+                  {filtered.length} {lang === "kz" ? "товар" : "товаров"}
                 </p>
               )}
             </div>
@@ -308,7 +487,7 @@ export default function CatalogPage() {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25" />
               <input
                 type="text"
-                placeholder={lang === "ru" ? "Поиск по названию, продавцу…" : "Search by title, seller…"}
+                placeholder={lang === "kz" ? "Атауы, сатушы бойынша іздеу…" : "Поиск по названию, продавцу…"}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="w-full bg-white/[0.03] border border-white/[0.08] rounded-2xl py-3.5 pl-11 pr-10
@@ -336,7 +515,7 @@ export default function CatalogPage() {
               >
                 {SORT_OPTIONS.map(o => (
                   <option key={o.value} value={o.value} className="bg-[#0a0a0a]">
-                    {lang === "ru" ? o.labelRu : o.labelEn}
+                    {lang === "kz" ? o.labelKz : o.labelRu}
                   </option>
                 ))}
               </select>
@@ -353,7 +532,7 @@ export default function CatalogPage() {
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
-              {lang === "ru" ? "Фильтры" : "Filters"}
+              {lang === "kz" ? "Фильтрлер" : "Фильтры"}
               {priceRange !== 0 && <span className="w-1.5 h-1.5 rounded-full bg-current" />}
             </button>
           </motion.div>
@@ -370,7 +549,7 @@ export default function CatalogPage() {
                                 flex flex-col sm:flex-row gap-6">
                   <div className="flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-white/30 mb-3">
-                      {lang === "ru" ? "Цена" : "Price Range"}
+                      {lang === "kz" ? "Баға" : "Цена"}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {PRICE_RANGES.map((r, i) => (
@@ -380,20 +559,20 @@ export default function CatalogPage() {
                               ? "bg-[#FF1493] text-black shadow-[0_0_12px_rgba(255,20,147,0.3)]"
                               : "bg-white/[0.04] text-white/50 hover:bg-white/[0.08] border border-white/[0.06]"
                           }`}>
-                          {lang === "ru" ? r.labelRu : r.labelEn}
+                          {lang === "kz" ? r.labelKz : r.labelRu}
                         </button>
                       ))}
                     </div>
                   </div>
                   <div className="flex flex-col justify-between gap-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-white/30">
-                      {lang === "ru" ? "Сброс" : "Reset"}
+                      {lang === "kz" ? "Жою" : "Сброс"}
                     </p>
                     <button onClick={resetFilters}
                       className="px-4 py-2 rounded-xl text-xs font-bold border border-white/[0.08]
                                  bg-white/[0.02] hover:bg-red-500/10 hover:border-red-500/20
                                  text-white/40 hover:text-red-400 transition-all">
-                      {lang === "ru" ? "Сбросить всё" : "Reset All"}
+                      {lang === "kz" ? "Барлығын жою" : "Сбросить всё"}
                     </button>
                   </div>
                 </div>
@@ -414,7 +593,7 @@ export default function CatalogPage() {
                     ? "bg-[#FF1493] text-black shadow-[0_0_16px_rgba(255,20,147,0.3)]"
                     : "bg-white/[0.03] text-white/40 hover:bg-white/[0.06] border border-white/[0.06]"
                 }`}>
-                {lang === "ru" ? "Все" : "All"}
+                {lang === "kz" ? "Барлығы" : "Все"}
               </button>
               {allTags.map(tag => (
                 <button key={tag} onClick={() => toggleTag(tag)}
@@ -435,7 +614,7 @@ export default function CatalogPage() {
           {loading ? (
             <div className="flex flex-col items-center justify-center py-32 gap-4">
               <div className="w-12 h-12 border-4 border-white/[0.06] border-t-[#FF1493] rounded-full animate-spin" />
-              <p className="text-white/25 text-sm">{lang === "ru" ? "Загрузка…" : "Loading…"}</p>
+              <p className="text-white/25 text-sm">{lang === "kz" ? "Жүктелуде…" : "Загрузка…"}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -446,14 +625,37 @@ export default function CatalogPage() {
                   <ProductCard
                     key={p.id} p={p} index={i}
                     onCart={handleAddToCart} addedId={addedId}
-                    toggleTag={toggleTag} lang={lang}
+                    toggleTag={toggleTag} lang={lang} onOpen={setSelectedProduct}
                   />
                 ))
               )}
             </div>
           )}
         </div>
+
+        {/* ─── Product Detail Modal ─── */}
+        {selectedProduct && (
+          <ProductModal
+            product={selectedProduct}
+            onClose={() => setSelectedProduct(null)}
+            lang={lang}
+            onCart={handleAddToCart}
+            addedId={addedId}
+          />
+        )}
       </main>
     </LangCtx.Provider>
+  );
+}
+
+export default function CatalogPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-4 border-white/[0.06] border-t-[#FF1493] animate-spin" />
+      </div>
+    }>
+      <CatalogContent />
+    </Suspense>
   );
 }
